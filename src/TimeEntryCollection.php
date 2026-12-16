@@ -30,10 +30,16 @@ final readonly class TimeEntryCollection
         return $this->items;
     }
 
-    /**
-     * @return TimeEntry[]
-     */
-    public function grouped(): array
+    public function filterByMinDuration(Duration $minDuration): self
+    {
+        return new self(array_values(array_filter(
+            $this->items,
+            static fn(TimeEntry $entry): bool => $entry->duration->isGreaterThan($minDuration)
+                || $entry->duration->equals($minDuration),
+        )));
+    }
+
+    public function grouped(): self
     {
         $groupedData = [];
         foreach ($this->items as $item) {
@@ -67,7 +73,7 @@ final readonly class TimeEntryCollection
             }
         }
 
-        return $finalEntries;
+        return new self($finalEntries);
     }
 
     /**

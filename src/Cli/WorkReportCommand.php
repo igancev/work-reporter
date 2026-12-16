@@ -133,26 +133,31 @@ class WorkReportCommand extends Command
         }
 
         try {
-            $timeEntries = $timeEntriesSource->fetchTimeEntries($this->from, $this->to);
+            $timeEntries = new TimeEntryCollection(
+                $timeEntriesSource->fetchTimeEntries($this->from, $this->to),
+            );
         } catch (SourceException $e) {
             $this->io->error($e->getMessage());
             return Command::FAILURE;
         }
 
-        if (empty($timeEntries)) {
+        if ($timeEntries->all() === []) {
             $this->io->warning("No time entries found in the source: \"{$config->source->value}\"");
             return Command::SUCCESS;
         }
 
-        $timeEntries = $this->filterByMinDuration((array)$timeEntries);
+        $timeEntries = $timeEntries->filterByMinDuration($this->minDuration);
 
-        if (empty($timeEntries)) {
+        if ($timeEntries->all() === []) {
             $this->io->warning('No time entries remain after filtering by minimum duration.');
             return Command::SUCCESS;
         }
 
-        $timeEntries = new TimeEntryCollection($timeEntries);
-        $finalTimeEntries = $this->isGrouped ? $timeEntries->grouped() : $timeEntries->all();
+        if ($this->isGrouped) {
+            $timeEntries = $timeEntries->grouped();
+        }
+
+        $finalTimeEntries = $timeEntries->all();
 
         $this->displayTimeEntries($finalTimeEntries);
 
@@ -187,21 +192,6 @@ class WorkReportCommand extends Command
         }
 
         return Duration::fromString($value);
-    }
-
-    /**
-     * @param TimeEntry[] $timeEntries
-     * @return TimeEntry[]
-     */
-    private function filterByMinDuration(array $timeEntries): array
-    {
-        return array_values(
-            array_filter(
-                $timeEntries,
-                fn(TimeEntry $entry) => $entry->duration->isGreaterThan($this->minDuration)
-                    || $entry->duration->equals($this->minDuration)
-            )
-        );
     }
 
     /**

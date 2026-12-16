@@ -214,8 +214,12 @@ final class WorkReportCommandTest extends TestCase
     public function testAllEntriesFilteredOutReturnsSuccess(): void
     {
         // Arrange
-        $entry = new TimeEntry('T1', Duration::fromString('5m'), 'Dev', new DateTimeImmutable());
-        $this->source->method('fetchTimeEntries')->willReturn([$entry]);
+        $date = new DateTimeImmutable('2026-01-01');
+        $this->source->method('fetchTimeEntries')->willReturn([
+            new TimeEntry('T1', Duration::fromMinutes(5), 'Dev', $date),
+            new TimeEntry('T1', Duration::fromMinutes(5), 'Dev', $date),
+        ]);
+        $this->destination->expects($this->never())->method('logTimeEntries');
 
         // Act
         $status = $this->tester->execute(['--min-duration' => '10m']);
