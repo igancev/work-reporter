@@ -30,6 +30,69 @@ class TimeEntryCollectionTest extends TestCase
         $this->assertSame($entries, $collection->all());
     }
 
+    public function testFilterByMinDurationPreservesQualifyingEntriesInOrder(): void
+    {
+        // Arrange
+        $date = new DateTimeImmutable('2023-01-01');
+        $above = new TimeEntry('T1', Duration::fromMinutes(15), 'Dev', $date);
+        $below = new TimeEntry('T1', Duration::fromMinutes(5), 'Dev', $date);
+        $equal = new TimeEntry('T1', Duration::fromMinutes(10), 'Dev', $date);
+        $entries = [$above, $below, $equal];
+        $collection = new TimeEntryCollection($entries);
+
+        // Act
+        $filtered = $collection->filterByMinDuration(Duration::fromMinutes(10));
+
+        // Assert
+        $this->assertNotSame($collection, $filtered);
+        $this->assertSame($entries, $collection->all());
+        $this->assertSame([$above, $equal], $filtered->all());
+    }
+
+    public function testFilterByMinDurationHandlesEmptyCollection(): void
+    {
+        // Arrange
+        $collection = new TimeEntryCollection([]);
+
+        // Act
+        $filtered = $collection->filterByMinDuration(Duration::fromMinutes(10));
+
+        // Assert
+        $this->assertSame([], $filtered->all());
+    }
+
+    public function testFilterByMinDurationExcludesAllShortEntries(): void
+    {
+        // Arrange
+        $collection = new TimeEntryCollection([
+            new TimeEntry('T1', Duration::fromMinutes(5), 'Dev', new DateTimeImmutable('2023-01-01')),
+        ]);
+
+        // Act
+        $filtered = $collection->filterByMinDuration(Duration::fromMinutes(10));
+
+        // Assert
+        $this->assertSame([], $filtered->all());
+    }
+
+    public function testGroupingOnlyAggregatesEntriesMeetingMinimumDuration(): void
+    {
+        // Arrange
+        $date = new DateTimeImmutable('2023-01-01');
+        $collection = new TimeEntryCollection([
+            new TimeEntry('T1', Duration::fromMinutes(5), 'Dev', $date),
+            new TimeEntry('T1', Duration::fromMinutes(10), 'Dev', $date),
+            new TimeEntry('T1', Duration::fromMilliseconds(900_001), 'Dev', $date),
+        ]);
+
+        // Act
+        $grouped = $collection->filterByMinDuration(Duration::fromMinutes(10))->grouped()->all();
+
+        // Assert
+        $this->assertCount(1, $grouped);
+        $this->assertSame(1_500_001, $grouped[0]->duration->toMilliseconds());
+    }
+
     public function testGroupedAggregatesEntries(): void
     {
         // Arrange
@@ -44,9 +107,12 @@ class TimeEntryCollectionTest extends TestCase
         $collection = new TimeEntryCollection($entries);
 
         // Act
-        $grouped = $collection->grouped();
+        $result = $collection->grouped();
+        $grouped = $result->all();
 
         // Assert
+        $this->assertNotSame($collection, $result);
+        $this->assertSame($entries, $collection->all());
         $this->assertCount(3, $grouped);
 
         // Check T1 Dev
@@ -82,7 +148,7 @@ class TimeEntryCollectionTest extends TestCase
         $collection = new TimeEntryCollection($entries);
 
         // Act
-        $grouped = $collection->grouped();
+        $grouped = $collection->grouped()->all();
 
         // Assert
         $this->assertCount(2, $grouped);
@@ -102,7 +168,7 @@ class TimeEntryCollectionTest extends TestCase
         $collection = new TimeEntryCollection($entries);
 
         // Act
-        $grouped = $collection->grouped();
+        $grouped = $collection->grouped()->all();
 
         // Assert
         $this->assertCount(1, $grouped);
@@ -138,7 +204,7 @@ class TimeEntryCollectionTest extends TestCase
         $collection = new TimeEntryCollection($entries);
 
         // Act
-        $grouped = $collection->grouped();
+        $grouped = $collection->grouped()->all();
 
         // Assert
         $this->assertCount(1, $grouped);
