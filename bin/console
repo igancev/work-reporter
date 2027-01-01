@@ -21,6 +21,7 @@ $workReportCommand = new WorkReportCommand(
 );
 $binaryPath = $_SERVER['PHP_SELF'] ?? 'work-reporter';
 $workReportCommand->setName($binaryPath);
+$workReportCommand->setAliases(['work:report']);
 
 $application = new Application(
     'work-reporter',

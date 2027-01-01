@@ -125,6 +125,13 @@ work-reporter
 work-reporter --from="2026-05-01" --to="2026-05-02"
 ```
 
+Use either spelling to select a configuration file for one report.
+
+```bash
+bin/console work:report --config /path/to/config.yaml
+bin/console work:report -c /path/to/config.yaml
+```
+
 > 📅 Both `--from` and `--to` are optional. If omitted, today's date is used by default.
 
 ---

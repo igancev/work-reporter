@@ -7,6 +7,8 @@ namespace Igancev\WorkReporter\Cli;
 use DateTimeImmutable;
 use Igancev\WorkReporter\Config\ConfigException;
 use Igancev\WorkReporter\Config\ConfigProvider;
+use Igancev\WorkReporter\Config\YamlConfigProvider;
+use Igancev\WorkReporter\Destination\ConcreteDestinationFactory;
 use Igancev\WorkReporter\Destination\DeliveryEvent;
 use Igancev\WorkReporter\Destination\DeliveryStream;
 use Igancev\WorkReporter\Destination\Destination;
@@ -14,6 +16,7 @@ use Igancev\WorkReporter\Destination\DestinationException;
 use Igancev\WorkReporter\Destination\DestinationFactory;
 use Igancev\WorkReporter\Duration;
 use Igancev\WorkReporter\InvalidDurationException;
+use Igancev\WorkReporter\Source\ConcreteSourceFactory;
 use Igancev\WorkReporter\Source\SourceException;
 use Igancev\WorkReporter\Source\TimeEntriesSourceFactory;
 use Igancev\WorkReporter\TimeEntry;
@@ -56,6 +59,13 @@ class WorkReportCommand extends Command
     {
         $this->setDefinition(
             new InputDefinition([
+                new InputOption(
+                    name: 'config',
+                    shortcut: 'c',
+                    mode: InputOption::VALUE_REQUIRED,
+                    description: 'Path to the YAML configuration file.',
+                    default: null,
+                ),
                 new InputOption(
                     name: 'from',
                     shortcut: 'f',
@@ -124,9 +134,20 @@ class WorkReportCommand extends Command
         Banner::render($output, $this->getApplication()?->getVersion() ?? 'dev');
 
         try {
-            $config = $this->configProvider->getConfig();
-            $timeEntriesSource = $this->timeEntriesSourceFactory->build($config->source);
-            $this->destination = $this->destinationFactory->build($config->destination);
+            $configPath = $input->getOption('config');
+            if ($configPath !== null) {
+                $configProvider = new YamlConfigProvider($configPath);
+                $sourceFactory = new ConcreteSourceFactory($configProvider);
+                $destinationFactory = new ConcreteDestinationFactory($configProvider);
+            } else {
+                $configProvider = $this->configProvider;
+                $sourceFactory = $this->timeEntriesSourceFactory;
+                $destinationFactory = $this->destinationFactory;
+            }
+
+            $config = $configProvider->getConfig();
+            $timeEntriesSource = $sourceFactory->build($config->source);
+            $this->destination = $destinationFactory->build($config->destination);
         } catch (SourceException | DestinationException | ConfigException $e) {
             $this->io->error($e->getMessage());
             return Command::FAILURE;
